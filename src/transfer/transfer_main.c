@@ -1,7 +1,9 @@
 /*
  * GTA VI Save Transfer - one-shot PS5 payload
- * Copies GTA VI save data from PPSA38500 into the existing PPSA01547 save
- * of the same user on the same console.
+ * Copies GTA VI save data from one version into the existing save of the
+ * other version, for the same user on the same console:
+ *   default build:           PPSA38500 -> PPSA01547
+ *   -DTRANSFER_REVERSE:      PPSA01547 -> PPSA38500
  *
  * Copyright (C) 2026 kerrdec97
  *
@@ -22,19 +24,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *
  * How it works, per user and per save pair:
- *   1. A copy of the PPSA38500 image is mounted and every file outside
- *      sce_sys/ is copied out to a staging folder, keeping owner and mode.
- *   2. The installed PPSA01547 image is backed up to BACKUP_ROOT.
- *   3. A copy of the PPSA01547 image is mounted, its files outside sce_sys/
- *      are replaced by the staged files, and every file is checked.
- *   4. Only then is the finished copy written back over the installed
- *      PPSA01547 image (temporary file + rename).
- * sce_sys/ of the PPSA01547 save (keystone, param.sfo, ...) is kept, so the
+ *   1. A copy of the source (SRC_TITLE) image is mounted and every file
+ *      outside sce_sys/ is copied out to a staging folder, keeping owner and
+ *      mode.
+ *   2. The installed target (DST_TITLE) image is backed up to BACKUP_ROOT.
+ *   3. A copy of the target image is mounted, its files outside sce_sys/ are
+ *      replaced by the staged files, and every file is checked.
+ *   4. Only then is the finished copy written back over the installed target
+ *      image (temporary file + rename).
+ * sce_sys/ of the target save (keystone, param.sfo, ...) is kept, so the
  * save keeps its own title, region keystone and account. Only the save's
  * description in param.sfo (MAINTITLE, SUBTITLE, DETAIL,
- * SAVEDATA_LIST_PARAM) is copied from the PPSA38500 save, so the game's load
+ * SAVEDATA_LIST_PARAM) is copied from the source save, so the game's load
  * menu shows the transferred progress.
- * The installed PPSA38500 save is only read.
+ * The installed source save is only read.
  */
 
 #include <stdio.h>
@@ -62,8 +65,13 @@
 #define TRANSFER_VERSION "dev"
 #endif
 
+#ifdef TRANSFER_REVERSE
+#define SRC_TITLE   "PPSA01547"
+#define DST_TITLE   "PPSA38500"
+#else
 #define SRC_TITLE   "PPSA38500"
 #define DST_TITLE   "PPSA01547"
+#endif
 #define WORK_ROOT   "/data/gta6-save-transfer"
 #define STAGE_DIR   WORK_ROOT "/stage"
 #define BACKUP_ROOT WORK_ROOT "/backup"
@@ -296,8 +304,8 @@ static int install_staged(const char *mnt) {
 
 /* ── Save description (param.sfo) ──────────────────────────────── */
 /* The game's load menu shows each save's description from param.sfo, which
- * stays with the PPSA01547 save. These fields are copied from the PPSA38500
- * save; title ID, account, directory, size and keys are never copied. */
+ * stays with the target save. These fields are copied from the source save;
+ * title ID, account, directory, size and keys are never copied. */
 static const char *const g_label_keys[] = {
     "MAINTITLE", "SUBTITLE", "DETAIL", "SAVEDATA_LIST_PARAM",
 };
@@ -595,8 +603,8 @@ out:
 
 /* ── Console save list (savedata.db) ───────────────────────────── */
 /* GTA VI's load menu lists manual saves from the console's save database,
- * not from the save images, so the PPSA01547 rows are given the PPSA38500
- * rows' description, list value and date. Nothing else in a row changes. */
+ * not from the save images, so the target rows are given the source rows'
+ * description, list value and date. Nothing else in a row changes. */
 static char g_done_src[MAX_IMAGES][256], g_done_dst[MAX_IMAGES][256];
 static int g_done_count;
 
@@ -725,7 +733,7 @@ static void transfer_user(const char *uid, int *done, int *failed, int *users) {
         return;
     }
     if (nd <= 0) {
-        notify("User %s has no %s save yet. Start the new version once and save, then run this again.",
+        notify("User %s has no %s save yet. Start that version once and save, then run this again.",
                uid, DST_TITLE);
         (*failed)++;
         return;

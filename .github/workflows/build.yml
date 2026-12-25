@@ -15,24 +15,29 @@ jobs:
       - name: Install LLVM 18
         run: |
           sudo apt-get update
-          sudo apt-get install -y llvm-18 llvm-18-dev clang-18 lld-18 unzip wget
-      - name: Download PS5 payload SDK v0.50
+          sudo apt-get install -y llvm-18 llvm-18-dev clang-18 lld-18 xxd git
+      - name: Build PS5 payload SDK from source
         run: |
-          wget -q https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip
-          echo "2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2  ps5-payload-sdk.zip" | sha256sum -c -
-          unzip -q ps5-payload-sdk.zip -d ps5-sdk
+          # The newest SDK release (v0.50) stops at firmware 14.22. This commit
+          # adds 14.23, 14.40 and 14.42; it is pinned for reproducible builds.
+          git clone https://github.com/ps5-payload-dev/sdk.git ps5-sdk-src
+          git -C ps5-sdk-src checkout --detach dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+          make -C ps5-sdk-src DESTDIR="$PWD/ps5-sdk/ps5-payload-sdk" install
       - name: Build
         run: |
           VERSION="${GITHUB_REF_NAME}"
           case "$GITHUB_REF" in refs/tags/*) ;; *) VERSION="dev-${GITHUB_SHA::7}" ;; esac
-          make transfer PS5_PAYLOAD_SDK=$PWD/ps5-sdk/ps5-payload-sdk TRANSFER_VERSION="$VERSION"
+          make transfer transfer-reverse PS5_PAYLOAD_SDK=$PWD/ps5-sdk/ps5-payload-sdk TRANSFER_VERSION="$VERSION"
           sha256sum gta6-save-transfer.elf | tee gta6-save-transfer.elf.sha256
+          sha256sum gta6-save-transfer-reverse.elf | tee gta6-save-transfer-reverse.elf.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: gta6-save-transfer
           path: |
             gta6-save-transfer.elf
             gta6-save-transfer.elf.sha256
+            gta6-save-transfer-reverse.elf
+            gta6-save-transfer-reverse.elf.sha256
       - name: Attach to release (tags only)
         if: ${{ startsWith(github.ref, 'refs/tags/') }}
         env:
@@ -44,4 +49,5 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --verify-tag $PRE --title "GTA VI Save Transfer $TAG" \
               --notes "Built by GitHub Actions from source tag $TAG (commit ${GITHUB_SHA}). Licensed under GPL-3.0; the complete source is this repository at that tag."
-          gh release upload "$TAG" gta6-save-transfer.elf gta6-save-transfer.elf.sha256 --clobber
+          gh release upload "$TAG" gta6-save-transfer.elf gta6-save-transfer.elf.sha256 \
+            gta6-save-transfer-reverse.elf gta6-save-transfer-reverse.elf.sha256 --clobber

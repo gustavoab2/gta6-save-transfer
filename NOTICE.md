@@ -24,4 +24,19 @@ GTA VI Save Transfer is a modified version of **garlic-worker** by earthonion.
 - Added `third_party/sqlite/` (SQLite 3.55.0 amalgamation, public domain,
   unmodified) to update the console's save list database.
 
+## Changes, made by gustavoab2 on 25 December 2026
+
+Based on GTA VI Save Transfer v1.0.0 by kerrdec97
+(https://github.com/kerrdec97/gta6-save-transfer, commit `6e17ce7`).
+
+- `src/transfer/transfer_main.c`: added the `TRANSFER_REVERSE` build option,
+  which swaps source and target (PPSA01547 -> PPSA38500), and reworded one
+  notification so that it fits both directions.
+- `Makefile` and `.github/workflows/build.yml`: added the `transfer-reverse`
+  target that builds `gta6-save-transfer-reverse.elf`.
+- `.github/workflows/build.yml`: the PS5 payload SDK is built from source at
+  commit `dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0` instead of using release
+  v0.50, which adds firmware 14.23, 14.40 and 14.42.
+- `README.md`: documented the reverse direction and the firmware versions.
+
 The garlic-worker sources under `src/` (other than `src/transfer/`) are unchanged.
